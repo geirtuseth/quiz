@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz i Arbeidsrett</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .option-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-slate-800">
+
+    <div id="app" class="w-full max-w-2xl bg-white rounded-2xl shadow-xl overflow-hidden min-h-[500px] flex flex-col relative">
+        <!-- Header / Progress Bar -->
+        <div id="progress-container" class="hidden w-full bg-slate-100 h-2">
+            <div id="progress-bar" class="bg-blue-600 h-2 transition-all duration-500 ease-out" style="width: 0%"></div>
+        </div>
+
+        <!-- Content Container -->
+        <div id="content" class="flex-1 flex flex-col p-8 md:p-12 justify-center items-center text-center">
+            <!-- Content will be injected here via JavaScript -->
+        </div>
+
+        <!-- Footer -->
+        <div class="bg-slate-50 p-4 text-center text-slate-400 text-xs border-t border-slate-100">
+            Arbeidsrett-quiz &copy; 2024
+        </div>
+    </div>
+
+    <script>
+        // Quiz Data
+        const questions = [
+            {
+                question: "Hva er hovedregelen for ansettelsesform i norsk arbeidsliv?",
+                options: [
+                    { text: "Midlertidig ansettelse", correct: false },
+                    { text: "Fast ansettelse", correct: true },
+                    { text: "Prosjektbasert ansettelse", correct: false },
+                    { text: "Inleid arbeidskraft", correct: false }
+                ],
+                explanation: "Arbeidsmiljøloven § 14-9 fastslår at fast ansettelse er hovedregelen."
+            },
+            {
+                question: "Hvor lang kan en avtalt prøvetid maksimalt være?",
+                options: [
+                    { text: "3 måneder", correct: false },
+                    { text: "6 måneder", correct: true },
+                    { text: "12 måneder", correct: false },
+                    { text: "Det er ingen øvre grense", correct: false }
+                ],
+                explanation: "Loven setter en øvre grense på 6 måneder for prøvetid ved nyansettelser (§ 15-6)."
+            },
+            {
+                question: "Hva er det lovbestemte minstekravet til overtidstillegg per time?",
+                options: [
+                    { text: "25 %", correct: false },
+                    { text: "40 %", correct: true },
+                    { text: "50 %", correct: false },
+                    { text: "100 %", correct: false }
+                ],
+                explanation: "Loven krever minst 40 % tillegg. Mange tariffavtaler gir 50 %, men lovens gulv er 40 % (§ 10-6)."
+            },
+            {
+                question: "Når begynner oppsigelsestiden normalt å løpe?",
+                options: [
+                    { text: "Fra datoen oppsigelsen er datert", correct: false },
+                    { text: "Fra datoen den ble mottatt", correct: false },
+                    { text: "Fra den 1. i måneden etter mottak", correct: true },
+                    { text: "14 dager etter mottak", correct: false }
+                ],
+                explanation: "Oppsigelsesfristen løper normalt fra og med den første i måneden etter at oppsigelsen fant sted (§ 15-3)."
+            },
+            {
+                question: "Hva kreves for at en oppsigelse fra arbeidsgivers side skal være gyldig?",
+                options: [
+                    { text: "At sjefen er misfornøyd", correct: false },
+                    { text: "Ønske om å spare penger", correct: false },
+                    { text: "Saklig grunn", correct: true },
+                    { text: "Sykemelding over 2 uker", correct: false }
+                ],
+                explanation: "Enhver oppsigelse må være saklig begrunnet i virksomhetens, arbeidsgivers eller arbeidstakers forhold (§ 15-7)."
+            },
+            {
+                question: "Er det krav om skriftlig arbeidsavtale i alle arbeidsforhold?",
+                options: [
+                    { text: "Nei, muntlig er nok", correct: false },
+                    { text: "Ja, alltid", correct: true },
+                    { text: "Kun ved varighet over 1 mnd", correct: false },
+                    { text: "Kun for faste ansatte", correct: false }
+                ],
+                explanation: "Det skal inngås skriftlig arbeidsavtale i alle arbeidsforhold, uansett varighet (§ 14-5)."
+            }
+        ];
+
+        // App State
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let isAnswered = false;
+
+        // DOM Elements
+        const contentDiv = document.getElementById('content');
+        const progressBar = document.getElementById('progress-bar');
+        const progressContainer = document.getElementById('progress-container');
+
+        // Render Functions
+        function renderStartPage() {
+            progressContainer.classList.add('hidden');
+            contentDiv.innerHTML = `
+                <div class="fade-in space-y-6">
+                    <div class="mb-8">
+                        <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6 text-blue-600">
+                            <i class="fas fa-briefcase text-3xl"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold text-slate-900 mb-2">Arbeidsrett Quiz</h1>
+                        <p class="text-slate-600 text-lg">Test dine kunnskaper om arbeidsmiljøloven, ansettelser og oppsigelse.</p>
+                    </div>
+                    
+                    <div class="bg-blue-50 p-6 rounded-xl text-left text-sm text-blue-800 mb-8 max-w-sm mx-auto border border-blue-100">
+                        <ul class="space-y-2">
+                            <li class="flex items-center"><i class="fas fa-check-circle mr-2"></i> 6 spørsmål</li>
+                            <li class="flex items-center"><i class="fas fa-clock mr-2"></i> Ingen tidsbegrensning</li>
+                            <li class="flex items-center"><i class="fas fa-graduation-cap mr-2"></i> Lær mens du spiller</li>
+                        </ul>
+                    </div>
+
+                    <button onclick="startQuiz()" class="bg-blue-600 hover:bg-blue-700 text-white text-xl font-semibold py-4 px-12 rounded-full shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1 w-full md:w-auto">
+                        Start Quiz
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderQuestion() {
+            const question = questions[currentQuestionIndex];
+            const progress = ((currentQuestionIndex) / questions.length) * 100;
+            
+            progressContainer.classList.remove('hidden');
+            progressBar.style.width = `${progress}%`;
+            isAnswered = false;
+
+            let optionsHtml = question.options.map((option, index) => `
+                <button 
+                    onclick="handleAnswer(${index})" 
+                    id="btn-${index}"
+                    class="option-btn w-full text-left p-4 rounded-xl border-2 border-slate-200 hover:border-blue-400 hover:bg-blue-50 bg-white text-slate-700 font-medium transition-all group flex justify-between items-center"
+                >
+                    <span>${option.text}</span>
+                    <span class="icon-container w-6 h-6 flex items-center justify-center"></span>
+                </button>
+            `).join('');
+
+            contentDiv.innerHTML = `
+                <div class="fade-in w-full max-w-lg text-left">
+                    <div class="flex justify-between items-center mb-6 text-sm font-semibold text-slate-400 uppercase tracking-wider">
+                        <span>Spørsmål ${currentQuestionIndex + 1} av ${questions.length}</span>
+                        <span>Poeng: ${score}</span>
+                    </div>
+                    
+                    <h2 class="text-2xl font-bold text-slate-800 mb-8 leading-snug">
+                        ${question.question}
+                    </h2>
+
+                    <div class="space-y-3">
+                        ${optionsHtml}
+                    </div>
+
+                    <div id="feedback-area" class="mt-8 hidden">
+                        <!-- Feedback injected here -->
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResult() {
+            progressContainer.classList.add('hidden');
+            
+            let message = "";
+            let colorClass = "";
+            let icon = "";
+
+            const percentage = (score / questions.length) * 100;
+
+            if (percentage === 100) {
+                message = "Fantastisk! Du er en ekspert på arbeidsrett.";
+                colorClass = "text-green-600 bg-green-100";
+                icon = "fa-trophy";
+            } else if (percentage >= 60) {
+                message = "Veldig bra! Du har god kontroll.";
+                colorClass = "text-blue-600 bg-blue-100";
+                icon = "fa-thumbs-up";
+            } else {
+                message = "Greit forsøk, men her var det litt å lære.";
+                colorClass = "text-orange-600 bg-orange-100";
+                icon = "fa-book-open";
+            }
+
+            contentDiv.innerHTML = `
+                <div class="fade-in space-y-8">
+                    <div class="w-24 h-24 ${colorClass} rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner">
+                        <i class="fas ${icon}"></i>
+                    </div>
+                    
+                    <div>
+                        <h2 class="text-4xl font-bold text-slate-800 mb-2">${score} / ${questions.length}</h2>
+                        <p class="text-slate-500 uppercase tracking-widest text-sm font-semibold">Dine poeng</p>
+                    </div>
+
+                    <p class="text-xl text-slate-700 font-medium max-w-md mx-auto">
+                        ${message}
+                    </p>
+
+                    <div class="pt-4">
+                        <button onclick="renderStartPage()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3 px-8 rounded-full shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
+                            <i class="fas fa-redo mr-2"></i> Prøv igjen
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Logic Functions
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            renderQuestion();
+        }
+
+        function handleAnswer(selectedIndex) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const question = questions[currentQuestionIndex];
+            const isCorrect = question.options[selectedIndex].correct;
+            const selectedBtn = document.getElementById(`btn-${selectedIndex}`);
+            const feedbackArea = document.getElementById('feedback-area');
+
+            // Update UI for all buttons
+            question.options.forEach((opt, idx) => {
+                const btn = document.getElementById(`btn-${idx}`);
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-blue-50', 'hover:border-blue-400', 'hover:-translate-y-1', 'hover:shadow-lg'); // Remove hover effects
+                
+                if (opt.correct) {
+                    btn.classList.add('bg-green-100', 'border-green-500', 'text-green-800');
+                    btn.querySelector('.icon-container').innerHTML = '<i class="fas fa-check text-green-600"></i>';
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.classList.add('bg-red-50', 'border-red-400', 'text-red-800');
+                    btn.querySelector('.icon-container').innerHTML = '<i class="fas fa-times text-red-500"></i>';
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            if (isCorrect) {
+                score++;
+            }
+
+            // Show Feedback
+            feedbackArea.classList.remove('hidden');
+            feedbackArea.innerHTML = `
+                <div class="p-4 rounded-lg ${isCorrect ? 'bg-green-50 border border-green-200' : 'bg-blue-50 border border-blue-200'} text-left fade-in">
+                    <p class="font-bold mb-1 ${isCorrect ? 'text-green-800' : 'text-blue-800'}">
+                        ${isCorrect ? 'Riktig!' : 'Forklaring:'}
+                    </p>
+                    <p class="text-sm text-slate-700">${question.explanation}</p>
+                </div>
+                <button onclick="nextQuestion()" class="mt-4 w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition-colors">
+                    ${currentQuestionIndex === questions.length - 1 ? 'Se Resultat' : 'Neste Spørsmål'} <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            `;
+        }
+
+        function nextQuestion() {
+            if (currentQuestionIndex < questions.length - 1) {
+                currentQuestionIndex++;
+                renderQuestion();
+            } else {
+                renderResult();
+            }
+        }
+
+        // Initialize
+        renderStartPage();
+
+    </script>
+</body>
+</html>
